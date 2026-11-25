@@ -18,6 +18,8 @@ COL_FIELDS = [
     'col_reconcile_ref',
     'col_date_maturity',
     'col_move_name',
+    'col_currency',
+    'col_amount_currency',
     ]
 
 
@@ -129,6 +131,15 @@ class AccountMoveImportConfig(models.Model):
         "_sel_int2letter", string="Journal Code",
         compute="_compute_col_journal", store=True, precompute=True, readonly=False,
         )
+    col_currency = fields.Selection(
+        "_sel_int2letter", string="Currency",
+        help="Currency code of the journal item (for example 'USD'). "
+        "If this column is empty, the currency of the company is used.")
+    col_amount_currency = fields.Selection(
+        "_sel_int2letter", string="Amount in Currency",
+        help="Amount of the journal item in the currency of the 'Currency' column. "
+        "Debit/Credit must then be in the currency of the company. "
+        "If this column is empty, the amount in currency is the same as the balance.")
     col_date = fields.Selection(
         "_sel_int2letter", string="Date",
         help="For XLSX/XLS/ODS formats, this column must be in date format "
@@ -272,7 +283,8 @@ class AccountMoveImportConfig(models.Model):
             "file_format",
             'col_account', 'col_analytic', 'col_partner', 'col_name',
             'col_credit', 'col_debit', 'col_ref', 'col_journal', 'col_date',
-            'col_move_name', 'col_reconcile_ref')
+            'col_move_name', 'col_reconcile_ref',
+            'col_currency', 'col_amount_currency')
     def _check_cols(self):
         required_col_fields = [
             "col_account",
