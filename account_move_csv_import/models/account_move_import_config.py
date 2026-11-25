@@ -79,13 +79,16 @@ class AccountMoveImportConfig(models.Model):
     split_move_method = fields.Selection([
         ('balanced', 'Balanced'),
         ('move_name', 'Journal Entry Number'),
+        ('single', 'Single Journal Entry for the whole file'),
         ], default='balanced', required=True,
         help="If you select the method 'Balanced', Odoo will create a new journal entry "
         "when a group of journal items is balanced with the same journal and date. "
         "If you select the method 'Journal Entry Number', "
         "Odoo will create a new journal entry when the field 'move_name' "
         "of the pivot format changes (this field is optional, "
-        "but it will have to be present if you select this method).")
+        "but it will have to be present if you select this method). "
+        "If you select the method 'Single Journal Entry for the whole file', "
+        "all the journal items of the file will be grouped in a single journal entry.")
     create_partner = fields.Boolean(
         string="Create Partners",
         help="Create an inactive partner when a journal item "

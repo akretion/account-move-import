@@ -763,6 +763,9 @@ class AccountMoveImport(models.TransientModel):
                     not comp_cur.is_zero(cur_balance)]
                 if not date_by_move_line:
                     same_move.append(cur_date == l['date'])
+            elif split_move_method == 'single':
+                # All the lines of the file go in a single journal entry
+                same_move = [bool(cur_journal_id)]
             else:
                 raise UserError(self.env._("Wrong Move Split Method."))
             if all(same_move):  # append to current move
