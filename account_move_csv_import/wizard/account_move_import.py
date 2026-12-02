@@ -104,6 +104,9 @@ class AccountMoveImport(models.TransientModel):
     #                                  # only used when keep_odoo_move_name = False
     #    'reconcile_ref': 'A1242',  # will be written in import_reconcile
     #                               # and be processed after move line creation
+    #    'currency': 'USD',  # currency of the journal item (optional)
+    #    'amount_currency': 1250.0,  # amount in 'currency'; debit/credit
+    #                                # must then be in the company currency
     #    'line': 2,  # Line number for error messages.
     #                # Must be the exact line number from the user point of view
     # },
@@ -178,9 +181,14 @@ class AccountMoveImport(models.TransientModel):
         force_move_line_name = self.force_move_line_name
         config = self.config_id.with_company(self.company_id.id)
         force_journal_id = config.force_journal_id.id or False
-        non_str_cols = ['date', 'date_maturity', 'debit', 'credit', 'line']
+        non_str_cols = [
+            'date', 'date_maturity', 'debit', 'credit', 'amount_currency', 'line']
         for l in pivot:
             for key, value in l.items():
+                if key == 'amount_currency' and isinstance(value, int | float):
+                    # a null amount in currency is a real value (an exchange
+                    # difference line, for instance): it must not be False
+                    continue
                 if value:
                     if isinstance(value, str):
                         l[key] = value.strip() or False
@@ -332,7 +340,7 @@ class AccountMoveImport(models.TransientModel):
                                 'Cannot get %s from row n°%s at position %s because len(row)=%s.',
                                 pfield, line, position, len(row))
                             continue
-                        if pfield in ('debit', 'credit'):
+                        if pfield in ('debit', 'credit', 'amount_currency'):
                             if vals[pfield] and isinstance(vals[pfield], str):
                                 # keep only digits and decimal separator ; remove everything else
                                 vals[pfield] = ''.join(re.findall(fr'[\d{decimal_separator}]', vals[pfield]))
@@ -387,7 +395,14 @@ class AccountMoveImport(models.TransientModel):
                 if position is not None:
                     length = position + 1
                     if len(row) >= length:
-                        vals[pfield] = row[position].value or False
+                        # keep 0: a null amount is a real value (an exchange
+                        # difference line, for instance)
+                        cell_value = row[position].value
+                        vals[pfield] = (
+                            False
+                            if cell_value is None or cell_value == ''
+                            else cell_value
+                        )
                     else:
                         logger.info(
                             'Cannot get %s from row n°%s at position %s because len(row)=%s.',
@@ -417,7 +432,14 @@ class AccountMoveImport(models.TransientModel):
                 if position is not None:
                     length = position + 1
                     if len(row) >= length:
-                        vals[pfield] = row[position].value or False
+                        # keep 0: a null amount is a real value (an exchange
+                        # difference line, for instance)
+                        cell_value = row[position].value
+                        vals[pfield] = (
+                            False
+                            if cell_value is None or cell_value == ''
+                            else cell_value
+                        )
                     else:
                         logger.info(
                             'Cannot get %s from row n°%s at position %s because len(row)=%s.',
@@ -517,6 +539,7 @@ class AccountMoveImport(models.TransientModel):
             "journal": {},
             "account": {},
             "analytic": {},
+            "currency": {},
             "account_id2rec": {},
             "account_id2code": {},
             }
@@ -536,6 +559,10 @@ class AccountMoveImport(models.TransientModel):
             ('company_id', '=', company_id)], ['code'])
         for l in journal_sr:
             speeddict['journal'][l['code'].upper()] = l['id']
+        currency_sr = self.env['res.currency'].with_context(
+            active_test=False).search_read([], ['name'])
+        for l in currency_sr:
+            speeddict['currency'][l['name'].upper()] = l['id']
         return speeddict
 
     def _prepare_new_partner(self, pivot_entry, speeddict):
@@ -716,6 +743,12 @@ class AccountMoveImport(models.TransientModel):
                 errors['other'].append(self.env._(
                     'Line %(line)s: bad value for debit (%(debit)s).',
                     line=l['line'], debit=l['debit']))
+            if 'amount_currency' in l and not isinstance(
+                    l['amount_currency'], (float, int)):
+                errors['other'].append(self.env._(
+                    'Line %(line)s: bad value for amount in currency '
+                    '(%(amount)s).',
+                    line=l['line'], amount=l['amount_currency']))
             # test that they don't have both a value
         # LIST OF ERRORS
         msg = ''
@@ -763,6 +796,9 @@ class AccountMoveImport(models.TransientModel):
                     not comp_cur.is_zero(cur_balance)]
                 if not date_by_move_line:
                     same_move.append(cur_date == l['date'])
+            elif split_move_method == 'single':
+                # All the lines of the file go in a single journal entry
+                same_move = [bool(cur_journal_id)]
             else:
                 raise UserError(self.env._("Wrong Move Split Method."))
             if all(same_move):  # append to current move
@@ -821,6 +857,25 @@ class AccountMoveImport(models.TransientModel):
             'import_reconcile': pivot_line.get('reconcile_ref'),
             'import_external_id': f"{sequence}-{pivot_line.get('line')}",
             }
+        currency_code = pivot_line.get('currency')
+        if currency_code:
+            currency_id = speeddict['currency'].get(str(currency_code).upper())
+            if not currency_id:
+                raise UserError(self.env._(
+                    "Line %(line)s: currency '%(currency)s' doesn't exist in Odoo.",
+                    line=pivot_line['line'], currency=currency_code))
+            if currency_id != self.company_id.currency_id.id:
+                balance = pivot_line['debit'] - pivot_line['credit']
+                amount_currency = pivot_line.get('amount_currency')
+                if amount_currency is None or amount_currency is False:
+                    # the file gives no amount in currency: the balance is used
+                    amount_currency = balance
+                amount_currency = abs(amount_currency)
+                vals.update({
+                    'currency_id': currency_id,
+                    'amount_currency':
+                        amount_currency if balance >= 0 else -amount_currency,
+                    })
         return vals
 
     def _reconcile_move_lines(self, moves):

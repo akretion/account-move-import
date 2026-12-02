@@ -18,6 +18,8 @@ COL_FIELDS = [
     'col_reconcile_ref',
     'col_date_maturity',
     'col_move_name',
+    'col_currency',
+    'col_amount_currency',
     ]
 
 
@@ -79,13 +81,16 @@ class AccountMoveImportConfig(models.Model):
     split_move_method = fields.Selection([
         ('balanced', 'Balanced'),
         ('move_name', 'Journal Entry Number'),
+        ('single', 'Single Journal Entry for the whole file'),
         ], default='balanced', required=True,
         help="If you select the method 'Balanced', Odoo will create a new journal entry "
         "when a group of journal items is balanced with the same journal and date. "
         "If you select the method 'Journal Entry Number', "
         "Odoo will create a new journal entry when the field 'move_name' "
         "of the pivot format changes (this field is optional, "
-        "but it will have to be present if you select this method).")
+        "but it will have to be present if you select this method). "
+        "If you select the method 'Single Journal Entry for the whole file', "
+        "all the journal items of the file will be grouped in a single journal entry.")
     create_partner = fields.Boolean(
         string="Create Partners",
         help="Create an inactive partner when a journal item "
@@ -126,6 +131,15 @@ class AccountMoveImportConfig(models.Model):
         "_sel_int2letter", string="Journal Code",
         compute="_compute_col_journal", store=True, precompute=True, readonly=False,
         )
+    col_currency = fields.Selection(
+        "_sel_int2letter", string="Currency",
+        help="Currency code of the journal item (for example 'USD'). "
+        "If this column is empty, the currency of the company is used.")
+    col_amount_currency = fields.Selection(
+        "_sel_int2letter", string="Amount in Currency",
+        help="Amount of the journal item in the currency of the 'Currency' column. "
+        "Debit/Credit must then be in the currency of the company. "
+        "If this column is empty, the amount in currency is the same as the balance.")
     col_date = fields.Selection(
         "_sel_int2letter", string="Date",
         help="For XLSX/XLS/ODS formats, this column must be in date format "
@@ -269,7 +283,8 @@ class AccountMoveImportConfig(models.Model):
             "file_format",
             'col_account', 'col_analytic', 'col_partner', 'col_name',
             'col_credit', 'col_debit', 'col_ref', 'col_journal', 'col_date',
-            'col_move_name', 'col_reconcile_ref')
+            'col_move_name', 'col_reconcile_ref',
+            'col_currency', 'col_amount_currency')
     def _check_cols(self):
         required_col_fields = [
             "col_account",
