@@ -2,7 +2,7 @@
 # @author: Alexis de Lattre <alexis.delattre@akretion.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
-from odoo import _, api, fields, models
+from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 
 COL_FIELDS = [
@@ -293,7 +293,7 @@ class AccountMoveImportConfig(models.Model):
             for col_field in COL_FIELDS:
                 if config[col_field]:
                     if config[col_field] in colpos2name:
-                        raise ValidationError(_(
+                        raise ValidationError(self.env._(
                             "On configuration '%(config)s', the column '%(col1)s' is "
                             "configured with the same position as column '%(col2)s'.",
                             config=config.display_name,
@@ -304,7 +304,7 @@ class AccountMoveImportConfig(models.Model):
             if config.file_format in ("xlsx_xls_ods", "csv"):
                 for col_field in required_col_fields:
                     if not config[col_field]:
-                        raise ValidationError(_(
+                        raise ValidationError(self.env._(
                             "On configuration '%(config)s', the column '%(col)s' "
                             "is not configured (this column is required).",
                             config=config.display_name,
