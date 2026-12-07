@@ -67,10 +67,6 @@ class AccountMoveImportConfig(models.Model):
     start_line = fields.Integer(default=2)
     show_start_line = fields.Boolean(compute="_compute_show")
     # Advanced options
-    date_by_move_line = fields.Boolean(
-        string='Is date by move line ?',
-        help="If enabled, we don't use date to detect the split "
-        "of journal entries.")
     skip_null_lines = fields.Boolean(
         string="Skip lines with debit = credit = 0")
     keep_odoo_move_name = fields.Boolean(
@@ -81,16 +77,16 @@ class AccountMoveImportConfig(models.Model):
     split_move_method = fields.Selection([
         ('balanced', 'Balanced'),
         ('move_name', 'Journal Entry Number'),
-        ('single', 'Single Journal Entry for the whole file'),
-        ], default='balanced', required=True,
-        help="If you select the method 'Balanced', Odoo will create a new journal entry "
-        "when a group of journal items is balanced with the same journal and date. "
-        "If you select the method 'Journal Entry Number', "
+        ('date', 'Date'),
+        ], default='balanced', required=True, string="Method to Split Journal Entries",
+        help="If you select the method 'Balanced', Odoo will create a new journal "
+        "entry when a group of journal items is balanced with the same journal and "
+        "date. If you select the method 'Journal Entry Number', "
         "Odoo will create a new journal entry when the field 'move_name' "
         "of the pivot format changes (this field is optional, "
-        "but it will have to be present if you select this method). "
-        "If you select the method 'Single Journal Entry for the whole file', "
-        "all the journal items of the file will be grouped in a single journal entry.")
+        "but it will have to be present if you select this method) or the date or "
+        "the journal. If you select the method 'Date', Odoo will create a new "
+        "journal entry when the journal and/or date changes.")
     create_partner = fields.Boolean(
         string="Create Partners",
         help="Create an inactive partner when a journal item "

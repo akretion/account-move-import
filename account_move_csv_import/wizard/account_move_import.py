@@ -772,7 +772,6 @@ class AccountMoveImport(models.TransientModel):
         # EXTRACT MOVES
         skip_null_lines = config.skip_null_lines
         split_move_method = config.split_move_method
-        date_by_move_line = config.date_by_move_line
         moves = []
         cur_journal_id = False
         cur_move_name = False
@@ -789,22 +788,14 @@ class AccountMoveImport(models.TransientModel):
                 logger.info('Skip line %d which has debit=credit=0', l['line'])
                 continue
             move_name = l.get('move_name')
+            same_move = [cur_journal_id == l['journal_id'], cur_date == l['date']]
             if split_move_method == 'move_name':
                 if not move_name:
                     errors['other'].append(self.env._(
                         'Line %s: missing journal entry number.', l['line']))
-                same_move = [cur_move_name == move_name]
+                same_move.append(cur_move_name == move_name)
             elif split_move_method == 'balanced':
-                same_move = [
-                    cur_journal_id == l['journal_id'],
-                    not comp_cur.is_zero(cur_balance)]
-                if not date_by_move_line:
-                    same_move.append(cur_date == l['date'])
-            elif split_move_method == 'single':
-                # All the lines of the file go in a single journal entry
-                same_move = [bool(cur_journal_id)]
-            else:
-                raise UserError(self.env._("Wrong Move Split Method."))
+                same_move.append(not comp_cur.is_zero(cur_balance))
             if all(same_move):  # append to current move
                 cur_move['line_ids'].append(Command.create(self._prepare_move_line(l, seq, speeddict)))
             else:  # new move

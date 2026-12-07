@@ -60,7 +60,6 @@
                         <field name="default_force_move_line_name"/>
                     </group>
                     <group name="advanced" string="Advanced Configuration">
-                        <field name="date_by_move_line"/>
                         <field name="skip_null_lines"/>
                         <field name="keep_odoo_move_name"/>
                         <field name="split_move_method"/>
