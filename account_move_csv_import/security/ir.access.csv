@@ -1,0 +1,5 @@
+id,name,model_id,group_id/id,operation,domain
+access_account_move_import_full,Full access on account.move.import,account.move.import,account.group_account_user,crud,
+access_account_move_import_config_full,Full access on account.move.import.config,account.move.import.config,account.group_account_manager,crud,
+access_account_move_import_config_read,Read access on account.move.import.config,account.move.import.config,account.group_account_user,r,
+access_account_move_import_config_multicompany,Multi-company rule for account.move.import.config,account.move.import.config,,crud,"[('company_id', 'in', company_ids + [False])]"

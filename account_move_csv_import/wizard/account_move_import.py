@@ -11,7 +11,6 @@ from markupsafe import Markup
 import csv
 import re
 from tempfile import NamedTemporaryFile
-import base64
 import logging
 
 logger = logging.getLogger(__name__)
@@ -135,7 +134,7 @@ class AccountMoveImport(models.TransientModel):
             suffix = self.filename.split('.')[-1]
             suffix = f".{suffix}"
         with NamedTemporaryFile('wb+', prefix='odoo-move_import-', suffix=suffix) as fileobj:
-            file_bytes = base64.b64decode(self.file_to_import)
+            file_bytes = self.file_to_import.content
             fileobj.write(file_bytes)
             fileobj.seek(0)  # We must start reading from the beginning !
             pivot = self._file2pivot(fileobj, file_bytes)
@@ -549,7 +548,7 @@ class AccountMoveImport(models.TransientModel):
             }
         acc_sr = self.env['account.account'].with_company(company_id).search_read([
             ('company_ids', 'in', company_id),
-            ('deprecated', '=', False)], ['code', 'reconcile'])
+            ], ['code', 'reconcile'])
         for l in acc_sr:
             speeddict['account'][l['code'].upper()] = l['id']
             speeddict['account_id2rec'][l['id']] = l['reconcile']
